@@ -29,9 +29,10 @@ python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
     --sortie outputs/landes       # traitement d'une région réelle
 
 # voie rapide : dates de coupe SUFOSAT (étapes 1-2 bypassées)
+python scripts/telecharger_sufosat.py          # remplir data/sufosat/ (Zenodo)
 python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
-    --source sufosat --sufosat-dates data/sufosat/sufosat_dates.tif \
-    --bd-foret data/bd_foret_v2.gpkg --sortie outputs/landes-sufosat
+    --source sufosat --bd-foret data/bd_foret_v2.gpkg \
+    --sortie outputs/landes-sufosat
 ```
 
 ## Documentation

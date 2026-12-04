@@ -1,4 +1,7 @@
-data/
+data/*
+!data/sufosat
+data/sufosat/*
+!data/sufosat/README.md
 outputs/
 __pycache__/
 *.pyc

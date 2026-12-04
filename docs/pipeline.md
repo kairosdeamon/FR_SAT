@@ -114,9 +114,12 @@ python scripts/run_region.py \
     --sortie outputs/landes-sufosat
 ```
 
-* `--sufosat-dates` : raster de dates YYDDD ([Zenodo record
-  15004634](https://zenodo.org/records/15004634)) ou lecture STAC distante
-  (auth DataTerra/ORCID). La bbox est exprimée dans le CRS du raster.
+* `--sufosat-dates` : raster de dates YYDDD, téléchargeable dans
+  `data/sufosat/` via `python scripts/telecharger_sufosat.py` ([Zenodo record
+  15004634](https://zenodo.org/records/15004634)) ; sans ce paramètre, les
+  chemins de `config.yaml` sont utilisés si les fichiers existent, sinon
+  lecture STAC distante (auth DataTerra/ORCID). La bbox est exprimée dans le
+  CRS du raster.
 * `--sufosat-proba` + `--seuil-proba S` : écarte les détections < S % de
   confiance.
 * `--convention mai_sept` (défaut) ou `calendrier` : découpage annuel (voir

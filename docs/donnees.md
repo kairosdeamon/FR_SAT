@@ -59,7 +59,7 @@ téléchargeables : ripisylve (BD TOPAGE 2025 + buffer 30 m), pentes ≥ 30 %
 | Validation publiée | Précision **99,4 %**, rappel **80,9 %** (967 parcelles de référence) ; aire minimale de mapping 0,1 ha |
 | Licence | CC-BY-NC 4.0 |
 | Accès A | **STAC THEIA-MTD** : `https://api.datastore-mtd.theia.data-terra.org` (navigateur : `browser.datastore-mtd.theia.data-terra.org/collections/sufosat`) — collection `sufosat`, item `v3-0-1_20180101_20250901`, assets `dates` et `proba` (COG) ; idem sur `api.stac.teledetection.fr`. Lecture par fenêtre avec authentification DataTerra/ORCID (`teledetection`) |
-| Accès B | **Zenodo** : <https://zenodo.org/records/15004634> — téléchargement direct du raster de dates (~250 Mo) |
+| Accès B | **Zenodo** : <https://zenodo.org/records/15004634> — téléchargement direct du raster de dates (~250 Mo), automatisé par `python scripts/telecharger_sufosat.py` (dépose `sufosat_dates.tif` / `sufosat_proba.tif` dans `data/sufosat/`, voir [data/sufosat/README.md](../data/sufosat/README.md)) |
 | Usage dans le pipeline | `src/coupes_rases/sufosat.py` : décodage YYDDD → masques annuels (conventions `mai_sept` ou `calendrier`) → étape 3 inchangée ; étapes 1, 2 et 4 bypassées (`--source sufosat` dans `run_region.py`) |
 | Écarts vs FORMS-T | Omissions ~19 % (rappel 80,9 %) ; dates fiables au mois près ; MMA 0,1 ha vs filtre 0,2 ha du rapport |
 

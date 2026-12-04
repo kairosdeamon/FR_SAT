@@ -23,7 +23,9 @@ Deux sources :
           --bd-foret data/bd_foret_v2.gpkg --sortie outputs/landes
 
     La bbox doit être exprimée dans le CRS du raster SUFOSAT (Lambert 93).
-    Sans `--sufosat-dates`, lecture distante via STAC (compte DataTerra/ORCID).
+    Sans `--sufosat-dates`, les chemins de `config.yaml` sont utilisés si les
+    fichiers existent (voir `python scripts/telecharger_sufosat.py`), sinon
+    lecture distante via STAC (compte DataTerra/ORCID requis).
     `--sufosat-proba` + `--seuil-proba` écartent les détections incertaines.
     Avec `--hauteur-dir`, le filtre de hauteur médiane résiduelle (8 m) est
     appliqué comme contrôle qualité.
@@ -95,7 +97,8 @@ def _coupes_en_gdf(coupes):
 
 
 def main():
-    defaut_sufosat = cfg.charger()["parametres"].get("sufosat", {})
+    configuration = cfg.charger()
+    defaut_sufosat = configuration["parametres"].get("sufosat", {})
     parseur = argparse.ArgumentParser(description=__doc__)
     parseur.add_argument("--bbox", nargs=4, type=float, required=True,
                          metavar=("XMIN", "YMIN", "XMAX", "YMAX"))
@@ -114,7 +117,16 @@ def main():
     parseur.add_argument("--sortie", default="outputs/region")
     arguments = parseur.parse_args()
 
-    parametres = cfg.charger()["parametres"]
+    if arguments.sufosat_dates is None:
+        chemin_dates = cfg.resoudre(configuration["sources"]["sufosat_dates"])
+        if chemin_dates.exists():
+            arguments.sufosat_dates = str(chemin_dates)
+    if arguments.sufosat_proba is None:
+        chemin_proba = cfg.resoudre(configuration["sources"]["sufosat_proba"])
+        if chemin_proba.exists():
+            arguments.sufosat_proba = str(chemin_proba)
+
+    parametres = configuration["parametres"]
     annees = list(range(arguments.annees[0], arguments.annees[1] + 1))
     sortie = Path(arguments.sortie)
     sortie.mkdir(parents=True, exist_ok=True)
