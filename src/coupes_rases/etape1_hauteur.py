@@ -41,12 +41,16 @@ def href_hauteur(annee: int) -> str:
 
 def lire_fenetre(url: str, bbox: tuple[float, float, float, float]):
     """Lit une fenêtre d'un COG distant (auth gérée par teledetection si installé)."""
-    try:
-        import teledetection
+    if str(url).startswith("http"):
+        try:
+            import teledetection
 
-        teledetection.sign_inplace()
-    except ImportError:
-        pass
+            try:
+                url = teledetection.sign_inplace(url)
+            except TypeError:
+                teledetection.sign_inplace()
+        except ImportError:
+            pass
     with rasterio.open(url) as src:
         fenetre = from_bounds(*bbox, transform=src.transform)
         donnees = src.read(1, window=fenetre)
