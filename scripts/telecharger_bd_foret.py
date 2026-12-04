@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Téléchargement de BD Forêt v2 (IGN) via l'API ouverte de la Géoplateforme.
 
 Récupère l'édition 2-0 SHAPEFILE Lambert 93 du département demandé, extrait la

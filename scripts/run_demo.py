@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Test end-to-end des étapes 2 -> 6 sur un jeu de données synthétique.
 
 Scénario (4 km x 4 km, 2018-2024, résolution 10 m) :

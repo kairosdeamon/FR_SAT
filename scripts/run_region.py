@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Traitement d'une région : de la pile FORMS-T à la carte des coupes rases.
 
 Deux sources :

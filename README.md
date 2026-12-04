@@ -20,26 +20,24 @@ forte pression de coupes rases.
 
 ## Démarrage rapide
 
+Tout passe par `make` : il crée le venv `.venv/` au besoin et l'utilise
+**sans activation manuelle** (plus jamais de `python: command not found`) :
+
 ```bash
-pip install -r requirements.txt
-python scripts/run_demo.py        # validation end-to-end (scénario synthétique)
+make demo            # installation + validation end-to-end (scénario synthétique)
 
-python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
-    --hauteur-dir data/forms-t --bd-foret data/bd_foret_v2.gpkg \
-    --sortie outputs/landes       # traitement d'une région réelle
-
-# voie rapide : dates de coupe SUFOSAT (étapes 1-2 bypassées)
-python scripts/telecharger_sufosat.py          # remplir data/sufosat/ (Zenodo)
-python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
-    --source sufosat --bd-foret data/bd_foret_v2.gpkg \
-    --sortie outputs/landes-sufosat
+make data            # BD Forêt v2 (API ouverte IGN) + raster SUFOSAT (Zenodo ~250 Mo)
+make landes          # run pilote Landes (voie SUFOSAT)
+make pilote          # variante sous-région (moins de RAM)
+make clean           # vider outputs/ et supprimer le venv
 ```
 
-## Données d'entrée
+Équivalents directs (avec `source .venv/bin/activate`) :
 
 ```bash
-python scripts/telecharger_bd_foret.py            # BD Forêt v2 (API ouverte IGN, sans clé)
-python scripts/telecharger_sufosat.py             # raster de dates SUFOSAT (Zenodo, ~250 Mo)
+python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
+    --hauteur-dir data/forms-t --bd-foret data/bd_foret_v2/FORMATION_VEGETALE.shp \
+    --sortie outputs/landes       # traitement d'une région réelle
 ```
 
 ## Documentation

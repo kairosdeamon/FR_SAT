@@ -58,15 +58,19 @@ du rapport n'est codée en dur dans les modules.
 ## Installation
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+make install      # crée .venv et installe requirements.txt (sans activation)
+make demo         # validation end-to-end
 ```
+
+Équivalent manuel : `python3 -m venv .venv && source .venv/bin/activate &&
+pip install -r requirements.txt` — ensuite toujours utiliser
+`.venv/bin/python` (ou activer le venv dans chaque terminal).
 
 Pour l'accès STAC distant (sinon utiliser les fichiers Zenodo locaux) :
 
 ```bash
-pip install teledetection
-python -c "import teledetection; teledetection.sign_inplace()"
+.venv/bin/pip install teledetection
+.venv/bin/python -c "import teledetection; teledetection.sign_inplace('https://example.fr')"
 ```
 
 ## Validation

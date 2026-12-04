@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Téléchargement des rasters SUFOSAT depuis Zenodo (record 15004634).
 
 Récupère les fichiers du record et les dépose sous data/sufosat/ avec les noms
