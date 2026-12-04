@@ -47,6 +47,7 @@ python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
 * [`docs/pipeline.md`](docs/pipeline.md) — architecture, exécution, sorties, montée en charge
 * [`docs/donnees.md`](docs/donnees.md) — sources (FORMS-T, BD Forêt v2, BDIFF, WFS IGN,
   LiDAR HD), accès, licences
+* [`docs/kaggle.md`](docs/kaggle.md) — exécution sur Kaggle Notebooks (RAM 30 Go, sans machine locale) + [`notebooks/frsat_kaggle.ipynb`](notebooks/frsat_kaggle.ipynb) prêt à importer
 * [`AGENTS.md`](AGENTS.md) — conventions pour agents (seuils, unités, CRS, tests)
 * [`.mistral/`](.mistral/) — workflows d'automatisation Mistral
 
