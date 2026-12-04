@@ -1,0 +1,59 @@
+# Workflow FR_SAT — suivi satellitaire des coupes rases
+# Reproduction de la méthodologie Canopée (rapport 02/2026), étapes 2-6.
+# Exécution : un step = une commande shell ; les seuils vivent dans config.yaml.
+name: coupes-rases
+description: >
+  De la pile FORMS-T (hauteur 10 m, 2018-2024) a la carte des territoires sous
+  forte pression de coupes rases (mailles hexagonales 2 km, taux > 4 %).
+triggers:
+  manual: true
+params:
+  bbox:
+    type: list<float>
+    required: true
+    description: "xmin ymin xmax ymax en Lambert 93 (EPSG:2154)"
+  annees:
+    type: list<int>
+    default: [2018, 2024]
+  region:
+    type: string
+    default: region
+steps:
+  - id: environnement
+    description: "Installer les dependances"
+    run: pip install -r requirements.txt
+  - id: validation
+    description: "Test end-to-end du pipeline (doit passer avant tout traitement)"
+    run: python scripts/run_demo.py
+  - id: donnees
+    description: "Verifier la disponibilite des entrees (FORMS-T, BD Foret v2)"
+    run: |
+      ls "${FORMS_T_DIR}"/Height_mavg_*.tif
+      test -f "${BD_FORET:-data/bd_foret_v2.gpkg}"
+  - id: traitement
+    description: "Etapes 2-6 sur la bbox demandee"
+    run: >
+      python scripts/run_region.py
+      --bbox ${params.bbox}
+      --annees ${params.annees}
+      --hauteur-dir ${FORMS_T_DIR}
+      --bd-foret ${BD_FORET}
+      --sortie outputs/${params.region}
+  - id: verification
+    description: "Sanity check des sorties (fichiers non vides, indicateurs coherents)"
+    run: |
+      python -c "
+      import geopandas as gpd, pathlib
+      sortie = pathlib.Path('outputs') / '${params.region}'
+      cr = gpd.read_file(sortie / 'coupes_rases.gpkg')
+      assert len(cr) > 0, 'aucune coupe rase detectee : verifier les entrees'
+      assert (cr['surface_ha'] >= 0.2).all(), 'aire minimale non respectee'
+      print(f'{len(cr)} coupes rases, {cr[\"surface_ha\"].sum():.0f} ha')
+      "
+artifacts:
+  - outputs/${params.region}/coupes_rases.gpkg
+  - outputs/${params.region}/indicateurs.csv
+  - outputs/${params.region}/mailles.gpkg
+  - outputs/${params.region}/territoires.gpkg
+secrets:
+  - STAC_TELEDETECTION_TOKEN

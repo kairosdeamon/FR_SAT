@@ -1,0 +1,118 @@
+# Pipeline — architecture et exécution
+
+## Architecture
+
+```
+FORMS-T (STAC/Zenodo)          BD Forêt v2        BDIFF (+ communes)      ONF / zonages WFS
+      │                             │                    │                       │
+      ▼                             │                    │                       │
+etape1_hauteur  ── pile h[T,H,W] ───┼────────────────────┼───────────────────────┤
+      │                             │                    │                       │
+      ▼                             │                    │                       │
+etape2_pertes                       │                    │                       │
+  pertes ≥ 5 m persistantes         │                    │                       │
+      │                             │                    │                       │
+      ▼                             ▼                    ▼                       │
+etape3_coupes ─────────────────────────────────────────────────────────────────┤
+  vectorisation → artefacts < 500 m² → regroupement < 100 m                      │
+  → filtre BD Forêt v2 → aire ≥ 0,2 ha → exclusion incendies                    │
+      │                                                                          │
+      ▼                                                                          ▼
+etape4_coupes_rases (résiduel ≤ 8 m) ──► etape5_indicateurs (croisements zonages)
+      │
+      ▼
+etape6_mailles ──► mailles hexagonales 2 km, taux, > 4 %, territoires > 5 000 ha
+      │
+      ▼
+Sorties : coupes_rases.gpkg · mailles.gpkg · territoires.gpkg · indicateurs.csv
+```
+
+Tous les seuils sont centralisés dans [`config.yaml`](../config.yaml) ; aucune valeur
+du rapport n'est codée en dur dans les modules.
+
+## Modules
+
+| Fichier | Rôle |
+|---|---|
+| `src/coupes_rases/config.py` | Chargement `config.yaml`, résolution de chemins |
+| `src/coupes_rases/etape1_hauteur.py` | FORMS-T : STAC (auth teledetection), URLs directes, lecture/export de fenêtres, mode local |
+| `src/coupes_rases/etape2_pertes.py` | Détection des pertes ≥ 5 m persistantes (pile en **mètres**) |
+| `src/coupes_rases/etape3_coupes.py` | Vectorisation + filtres (artefacts, regroupement, BD Forêt v2, aire, incendies) |
+| `src/coupes_rases/etape4_coupes_rases.py` | Hauteur médiane résiduelle et seuil 8 m |
+| `src/coupes_rases/etape5_indicateurs.py` | Indicateurs annuels et par zonage |
+| `src/coupes_rases/etape6_mailles.py` | Grille hexagonale, taux par maille, territoires |
+| `src/coupes_rases/data_sources.py` | WFS IGN, BDIFF |
+
+## Installation
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Pour l'accès STAC distant (sinon utiliser les fichiers Zenodo locaux) :
+
+```bash
+pip install teledetection
+python -c "import teledetection; teledetection.sign_inplace()"
+```
+
+## Validation
+
+```bash
+python scripts/run_demo.py
+```
+
+Scénario synthétique 4 × 4 km, 2018-2024, validant :
+
+* coupe rase de 600 ha détectée (2021→2022, résiduel 0,8 m) ;
+* dépérissement graduel −3 m/an non détecté (le bruit de queue est nettoyé par le
+  filtre artefacts — comportement attendu, identique à la méthode originale) ;
+* zone incendiée de 100 ha exclue via le buffer BDIFF ;
+* coupe partielle (résiduel 12 m) rejetée par le seuil 8 m ;
+* artefact 400 m² et perte 1 600 m² (< 0,2 ha) supprimés ;
+* coupe en zone non forestière écartée par le filtre BD Forêt v2.
+
+## Traitement d'une région réelle
+
+```bash
+python scripts/run_region.py \
+    --bbox 330000 6310000 390000 6370000 \
+    --annees 2018 2024 \
+    --hauteur-dir data/forms-t \
+    --bd-foret data/bd_foret_v2.gpkg \
+    --bdiff data/bdiff.csv --communes data/communes.gpkg \
+    --sortie outputs/landes
+```
+
+* `--hauteur-dir` : GeoTIFF `Height_mavg_{annee}.tif` (Zenodo) couvrant la bbox
+  en Lambert 93. Sans ce paramètre, lecture distante via STAC (auth requise).
+* Sans `--bdiff`, l'exclusion des incendies est ignorée (à éviter sur les régions
+  à risque).
+
+## Sorties
+
+| Fichier | Contenu |
+|---|---|
+| `coupes_rases.gpkg` | Polygones de coupes rases (année, hauteur résiduelle, surface) |
+| `indicateurs.csv` | Par année : surface totale, nombre, moyenne ± σ, ≥ 10 ha, ≥ 25 ha |
+| `mailles.gpkg` | Mailles hexagonales 2 km : superficie, surface forestière, surface coupée, taux (%) |
+| `territoires.gpkg` | Enveloppes convexes des territoires > 5 000 ha à taux > 4 % |
+
+## Montée en charge (France entière)
+
+* Traiter **par département** (bbox départementale) puis fusionner les GeoPackage —
+  c'est ce que faisaient les auteurs pour les pentes et la ripisylve.
+* La grille hexagonale nationale (~350 000 mailles) et le maillage des coupes se
+  traitent en un seul passage final.
+* Volume : ~2,5 Go/an en .tif national côté Zenodo ; lecture par fenêtre STAC
+  recommandée pour les études locales.
+
+## Évolutions prévues
+
+- [ ] Cartographie automatique (matplotlib/contextily) des mailles et territoires
+- [ ] Indicateurs par sylvoécorégion et par département (ADMIN EXPRESS)
+- [ ] Indicateurs ripisylve (BD TOPAGE + buffer 30 m) et pentes (BD ALTI)
+- [ ] Validation sur un département pilote vs chiffres du rapport (~61 274 ha/an, seuil 8 m)
+- [ ] Étalonnage LiDAR HD (MNS-MNT) des hauteurs et du seuil résiduel
+- [ ] Comparaison SUFOSAT / Hansen sur la même emprise

@@ -1,0 +1,31 @@
+parametres:
+  etape2:
+    seuil_perte_m: 5
+    persistance_annees: 2
+    derniere_annee_exception: true
+  etape3:
+    artefact_min_m2: 500
+    regroupement_m: 100
+    aire_min_ha: 0.2
+    incendie_ratio_min: 0.01
+    incendie_surface_min_ha: 4.0
+  etape4:
+    hauteur_mediane_residuelle_m: 8
+    aggreg: median
+  etape6:
+    rayon_maille_km: 1
+    espacement_maille_km: 2
+    taux_seuil_pct: 4.0
+    territoire_min_ha: 5000
+    buffer_territoire_m: 0.1
+
+sources:
+  stac_forms_t: https://api.stac.teledetection.fr
+  collection_forms_t: forms-t
+  wfs_ign: https://data.geopf.fr/wfs
+  bd_foret_v2: data/bd_foret_v2.gpkg
+  bdiff: data/bdiff.csv
+  forêts_publiques:
+    wfs_layer: ONF.FORETS_PUBLIQUES
+crs_travail: EPSG:2154
+res_m: 10

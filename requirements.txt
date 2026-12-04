@@ -1,0 +1,11 @@
+numpy
+scipy
+rasterio
+shapely
+pyproj
+geopandas
+pandas
+pyyaml
+pystac-client
+teledetection
+matplotlib
