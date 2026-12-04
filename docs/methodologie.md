@@ -157,8 +157,68 @@ Identiques au rapport :
    (`config.yaml`).
 4. **Pipeline 100 % Python** (geopandas/shapely 2/rasterio) au lieu de QGIS :
    reproductible en CI, parallélisable par département.
+5. **Voie rapide SUFOSAT** : le produit publié remplace les étapes 1, 2 et 4 —
+   voir section 6.
 
-## 6. Références
+## 6. Voie rapide SUFOSAT — alternative aux étapes 1 à 4
+
+Le produit **SUFOSAT v3.0.1** (THEIA, radar Sentinel-1) publie directement une
+carte nationale des coupes de France métropolitaine : un raster de **dates** à
+10 m (encodage YYDDD : YY = année − 2000, DDD = jour de l'année, 0 = pas de
+coupe ; série 2018-01-01 → 2025-09-01) et un raster de **probabilité** (%).
+Caractéristiques publiées : précision **99,4 %**, rappel **80,9 %** (validation
+sur 967 parcelles de référence), aire minimale de mapping **0,1 ha**, licence
+CC-BY-NC 4.0.
+
+Le module `src/coupes_rases/sufosat.py` décode les dates, les agrège en masques
+annuels et injecte le résultat à l'étape 3 :
+
+| Chaîne FORMS-T (rapport) | Voie SUFOSAT |
+|---|---|
+| Étape 1 : cartes de hauteur (optique + GEDI) | remplacée par les dates de coupe publiées |
+| Étape 2 : pertes ≥ 5 m persistantes ≥ 2 ans | remplacée par la classification SUFOSAT |
+| Étape 3 : filtres (BD Forêt v2, 0,2 ha, incendies) | conservée telle quelle |
+| Étape 4 : hauteur médiane résiduelle ≤ 8 m | sans objet (déjà classé coupe rase) ; utilisable en contrôle qualité avec `--hauteur-dir` |
+
+Usage :
+
+```bash
+python scripts/run_region.py --bbox XMIN YMIN XMAX YMAX --source sufosat \
+    --sufosat-dates data/sufosat/sufosat_dates.tif \
+    --bd-foret data/bd_foret_v2.gpkg --sortie outputs/region
+```
+
+Accès aux données : Zenodo [record 15004634](https://zenodo.org/records/15004634)
+(téléchargement manuel, ~250 Mo) ou lecture COG par fenêtre via STAC
+(`api.datastore-mtd.theia.data-terra.org` ou `api.stac.teledetection.fr`,
+collection `sufosat`, authentification DataTerra/ORCID via `teledetection`).
+
+Découpage annuel (`--convention`, défaut `mai_sept` selon `config.yaml`) :
+
+* `mai_sept` — aligné sur les campagnes FORMS-T (mai-septembre) : une coupe
+datée de janvier à septembre de l'année a est rattachée au couple (a-1, a),
+de octobre à décembre au couple (a, a+1) ; rend les deux voies directement
+comparables ;
+* `calendrier` — année civile de la coupe (convention native SUFOSAT).
+
+Le raster de probabilité (`--sufosat-proba --seuil-proba S`) écarte les
+détections de confiance < S %.
+
+Écarts assumés vs chaîne FORMS-T :
+
+* profil de biais différent : le radar traverse la couverture nuageuse mais
+  omet ~19 % des coupes (rappel 80,9 %) ;
+* aire minimale de mapping 0,1 ha (SUFOSAT) vs filtre 0,2 ha du rapport — le
+  filtre d'aire de l'étape 3 reste appliqué en aval ;
+* dates fiables au mois près : le jour rasterisé correspond à une date
+  d'acquisition Sentinel-1, pas à la date de coupe réelle ;
+* série prolongée jusqu'en septembre 2025 (FORMS-T s'arrête à 2024).
+
+Recommandation : approche à deux voies — SUFOSAT comme carte rapide (nationale,
+datée, prolongée), chaîne FORMS-T comme validation croisée ; c'est la
+comparaison qu'effectue le rapport lui-même (voir ses tableaux SUFOSAT/Hansen).
+
+## 7. Références
 
 * Schwartz, M., Ciais, P., Sean, E., de Truchis, A., Vega, C., Besic, N., Fayad, I.,
   Wigneron, J.-P., Brood, S., Pelissier-Tanon, A., Pauls, J., Belouze, G., Xu, Y.
@@ -172,3 +232,7 @@ Identiques au rapport :
 * IGN (2016). *BD Forêt® version 2.0 — Descriptif de contenu*.
 * IGN (2025). *Base de Données sur les Incendies de Forêts en France (BDIFF)*.
 * Mermoz, S. et al. (2024). *SUFOSAT Clearcuts*. Google Earth Engine.
+* THEIA / CESBIO (2025). *SUFOSAT v3.0.1 — Submonthly Assessment of Temperate
+  Forest Clear-Cuts in Mainland France*.
+  [STAC](https://browser.datastore-mtd.theia.data-terra.org/collections/sufosat) ·
+  [Zenodo 15004634](https://zenodo.org/records/15004634)

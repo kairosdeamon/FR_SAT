@@ -13,10 +13,10 @@ forte pression de coupes rases.
 
 | | |
 |---|---|
-| Entrées | Cartes de hauteur FORMS-T 2018-2024 (10 m, STAC THEIA / Zenodo, CC-BY-NC 4.0) + BD Forêt v2 + BDIFF |
+| Entrées | Cartes de hauteur FORMS-T 2018-2024 (10 m, STAC THEIA / Zenodo, CC-BY-NC 4.0) + BD Forêt v2 + BDIFF — ou, en **voie rapide**, le raster national de dates de coupe [SUFOSAT v3.0.1](https://browser.datastore-mtd.theia.data-terra.org/collections/sufosat) (Sentinel-1, 10 m, 2018 → sept. 2025) |
 | Définition | Perte de hauteur ≥ 5 m persistante ≥ 2 ans **et** hauteur médiane résiduelle ≤ 8 m |
 | Sorties | Polygones de coupes rases, indicateurs annuels, mailles hexagonales 2 km, territoires > 5 000 ha à taux > 4 % |
-| Statut | Chaîne étapes 2→6 **implémentée et validée** sur scénario synthétique ; prêt pour traitement réel dès récupération des rasters FORMS-T |
+| Statut | Chaîne étapes 2→6 **et** voie rapide SUFOSAT **implémentées et validées** sur scénario synthétique ; prêt pour traitement réel dès récupération des données (Zenodo ou STAC authentifié) |
 
 ## Démarrage rapide
 
@@ -27,6 +27,11 @@ python scripts/run_demo.py        # validation end-to-end (scénario synthétiqu
 python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
     --hauteur-dir data/forms-t --bd-foret data/bd_foret_v2.gpkg \
     --sortie outputs/landes       # traitement d'une région réelle
+
+# voie rapide : dates de coupe SUFOSAT (étapes 1-2 bypassées)
+python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
+    --source sufosat --sufosat-dates data/sufosat/sufosat_dates.tif \
+    --bd-foret data/bd_foret_v2.gpkg --sortie outputs/landes-sufosat
 ```
 
 ## Documentation
@@ -41,9 +46,9 @@ python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
 
 ## Roadmap
 
-1. Télécharger les 7 rasters FORMS-T (Zenodo) ou activer le STAC THEIA (compte DataTerra/ORCID gratuit)
+1. Télécharger les données : 7 rasters FORMS-T (Zenodo record 15489231) ou STAC THEIA, **et/ou** le raster SUFOSAT (Zenodo record 15004634, ~250 Mo) — compte DataTerra/ORCID gratuit pour l'accès STAC
 2. Télécharger BD Forêt v2 + BDIFF (voir [docs/donnees.md](docs/donnees.md))
-3. Département pilote (Landes ou Morvan) → comparaison aux ordres de grandeur du rapport (~61 274 ha/an national, seuil 8 m)
+3. Département pilote (Landes ou Morvan) sur les deux voies → comparaison aux ordres de grandeur du rapport (~61 274 ha/an national, seuil 8 m) et croisée FORMS-T vs SUFOSAT
 4. Maillage national + carte finale des territoires
 5. Étalonnage LiDAR HD et test d'un seuil résiduel resserré (5-6 m)
 

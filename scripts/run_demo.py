@@ -21,7 +21,7 @@ from shapely.geometry import Point, box
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from coupes_rases import etape2_pertes, etape3_coupes, etape4_coupes_rases
-from coupes_rases import etape5_indicateurs, etape6_mailles
+from coupes_rases import etape5_indicateurs, etape6_mailles, sufosat
 
 RES = 10
 L, C = 400, 400
@@ -123,4 +123,30 @@ mailles.to_file(tmp / "mailles.gpkg", driver="GPKG")
 terr = etape6_mailles.territoires_forte_pression(mailles, taux_seuil_pct=4.0, territoire_min_ha=1000)
 print(f"  {len(terr)} territoires > 1 000 ha à taux > 4 %")
 
-print("\nOK : chaîne étapes 2 -> 6 validée sur le scénario synthétique.")
+print("Voie rapide SUFOSAT : décodage YYDDD et masques annuels")
+dates_sufosat = np.zeros((L, C), dtype=np.int32)
+dates_sufosat[masque_A] = 22 * 1000 + 195
+dates_sufosat[masque_C] = 21 * 1000 + 200
+annees_d, jours_d = sufosat.decoder_dates(dates_sufosat)
+assert annees_d[masque_A].max() == 2022 and jours_d[masque_A].max() == 195
+masques_s = sufosat.masques_annuels(dates_sufosat, 2018, 2024, convention="mai_sept")
+assert set(masques_s) == {2020, 2021}, f"paires mai-sept inattendues : {sorted(masques_s)}"
+assert masques_s[2021].sum() == masque_A.sum() and masques_s[2021][masque_A].all()
+assert masques_s[2020].sum() == masque_C.sum() and masques_s[2020][masque_C].all()
+masques_c = sufosat.masques_annuels(dates_sufosat, 2018, 2024, convention="calendrier")
+assert set(masques_c) == {2021, 2022} and masques_c[2022].sum() == masque_A.sum()
+proba_sufosat = np.full((L, C), 95, dtype=np.float32)
+proba_sufosat[masque_A] = 60
+masques_p = sufosat.masques_annuels(
+    dates_sufosat, 2018, 2024, probabilites=proba_sufosat, seuil_proba_pct=70
+)
+assert 2021 not in masques_p and masques_p[2020].sum() == masque_C.sum(), \
+    "filtre de probabilité non appliqué"
+coupes_s = etape3_coupes.coupes_forestieres(masques_s, TRANSFORM, gdf_forest, p3)
+coupes_s = etape3_coupes.exclure_incendies(coupes_s, gdf_bdiff, p3)
+surfaces_s = [pg.area / HA_M2 for lst in coupes_s.values() for pg in lst]
+print(f"  {len(surfaces_s)} polygones : {sorted(round(s, 2) for s in surfaces_s)} ha")
+assert any(500 <= s <= 700 for s in surfaces_s), "coupe A absente de la voie SUFOSAT"
+assert not any(abs(s - 100) < 5 for s in surfaces_s), "incendie C non exclu via SUFOSAT"
+
+print("\nOK : chaîne étapes 2 -> 6 et voie rapide SUFOSAT validées sur le scénario synthétique.")

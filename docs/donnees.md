@@ -50,20 +50,35 @@ Indicateurs spécialisés (voir rapport, étape 5) nécessitant des produits IGN
 téléchargeables : ripisylve (BD TOPAGE 2025 + buffer 30 m), pentes ≥ 30 %
 (BD ALTI 25 m + `gdal.DEMProcessing`), forêts anciennes (BD Forêts anciennes).
 
-## 5. Données complémentaires / étalons
+## 5. SUFOSAT — dates de coupe par pixel (voie rapide)
+
+| | |
+|---|---|
+| Contenu | Raster national de **dates de coupe** à 10 m, France métropolitaine, encodage **YYDDD** (YY = année − 2000, DDD = jour de l'année, 0 = pas de coupe) + raster de **probabilité** (%) ; série 2018-01-01 → 2025-09-01 (v3.0.1) |
+| Méthode | Détection de changement radar Sentinel-1 (sous-mensuel), indépendante de la couverture nuageuse |
+| Validation publiée | Précision **99,4 %**, rappel **80,9 %** (967 parcelles de référence) ; aire minimale de mapping 0,1 ha |
+| Licence | CC-BY-NC 4.0 |
+| Accès A | **STAC THEIA-MTD** : `https://api.datastore-mtd.theia.data-terra.org` (navigateur : `browser.datastore-mtd.theia.data-terra.org/collections/sufosat`) — collection `sufosat`, item `v3-0-1_20180101_20250901`, assets `dates` et `proba` (COG) ; idem sur `api.stac.teledetection.fr`. Lecture par fenêtre avec authentification DataTerra/ORCID (`teledetection`) |
+| Accès B | **Zenodo** : <https://zenodo.org/records/15004634> — téléchargement direct du raster de dates (~250 Mo) |
+| Usage dans le pipeline | `src/coupes_rases/sufosat.py` : décodage YYDDD → masques annuels (conventions `mai_sept` ou `calendrier`) → étape 3 inchangée ; étapes 1, 2 et 4 bypassées (`--source sufosat` dans `run_region.py`) |
+| Écarts vs FORMS-T | Omissions ~19 % (rappel 80,9 %) ; dates fiables au mois près ; MMA 0,1 ha vs filtre 0,2 ha du rapport |
+
+## 6. Données complémentaires / étalons
 
 * **LiDAR HD (IGN)** — 0,5 m MNT/MNS/MNH, acquisitions 2021-2025 :
   étalon de validation haute précision des hauteurs FORMS-T et des seuils.
   Index WFS : `IGNF_LIDAR-HD_METADONNEE:metadata` (528 951 tuiles 1 km avec URLs
   directes et dates d'acquisition).
 * **BD ORTHO / orthophotos** : contrôle visuel des coupes détectées.
+* **Hansen/GFW** (30 m, pertes de couvert arboré, années calendaires) :
+  comparaison croisée, non utilisé en production.
 * **IFN (mémento, Observatoire des forêts françaises)** : référence d'ordre de
   grandeur (~62 000 ha/an de coupes > 90 % du couvert, 2015-2023).
-* **SUFOSAT** (radar Sentinel-1, années calendaires) et **Hansen/GFW** (30 m) :
-  comparaison croisée, non utilisés en production.
 
-## 6. Authentification
+## 7. Authentification
 
-* STAC THEIA (`teledetection`) : compte gratuit DataTerra + ORCID. Le token est
-  mis en cache localement par le paquet ; ne jamais commiter de token.
+* STAC THEIA / THEIA-MTD (`teledetection`) : compte gratuit DataTerra + ORCID.
+  Le token est mis en cache localement par le paquet ; ne jamais commiter de
+  token. Les métadonnées STAC sont anonymes ; seuls les COG sur
+  `s3-data.meso.umontpellier.fr` (FORMS-T, SUFOSAT) exigent l'authentification.
 * Géoplateforme IGN (WFS/téléchargement) : anonyme pour la consultation.

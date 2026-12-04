@@ -12,6 +12,9 @@ parametres:
   etape4:
     hauteur_mediane_residuelle_m: 8
     aggreg: median
+  sufosat:
+    convention: mai_sept
+    seuil_proba_pct: null
   etape6:
     rayon_maille_km: 1
     espacement_maille_km: 2
@@ -22,6 +25,12 @@ parametres:
 sources:
   stac_forms_t: https://api.stac.teledetection.fr
   collection_forms_t: forms-t
+  stac_sufosat:
+    - https://api.datastore-mtd.theia.data-terra.org
+    - https://api.stac.teledetection.fr
+  collection_sufosat: sufosat
+  sufosat_dates: data/sufosat/sufosat_dates.tif
+  sufosat_proba: data/sufosat/sufosat_proba.tif
   wfs_ign: https://data.geopf.fr/wfs
   bd_foret_v2: data/bd_foret_v2.gpkg
   bdiff: data/bdiff.csv

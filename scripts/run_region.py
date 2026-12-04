@@ -1,14 +1,32 @@
 """Traitement d'une région : de la pile FORMS-T à la carte des coupes rases.
 
-Exemple :
-  python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
-      --hauteur-dir data/forms-t --bd-foret data/bd_foret_v2.gpkg \
-      --sortie outputs/landes
+Deux sources :
+  * --source formst (défaut) : chaîne complète du rapport, étapes 1-2
+    remplacées par les cartes de hauteur publiées FORMS-T 2018-2024.
+    Exemple :
+      python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
+          --hauteur-dir data/forms-t --bd-foret data/bd_foret_v2.gpkg \
+          --sortie outputs/landes
 
-`--hauteur-dir` : répertoire contenant les GeoTIFF Height_mavg_{annee}.tif
-téléchargés depuis Zenodo (record 15489231) ou exportés via le STAC THEIA
-(voir src/coupes_rases/etape1_hauteur.py). Les rasters doivent couvrir la bbox
-en Lambert 93, hauteurs en centimètres.
+    `--hauteur-dir` : répertoire contenant les GeoTIFF Height_mavg_{annee}.tif
+    téléchargés depuis Zenodo (record 15489231) ou exportés via le STAC THEIA
+    (voir src/coupes_rases/etape1_hauteur.py). Les rasters doivent couvrir la
+    bbox en Lambert 93, hauteurs en centimètres. Sans `--hauteur-dir`, lecture
+    distante via le STAC THEIA (compte DataTerra/ORCID requis).
+
+  * --source sufosat (voie rapide) : masques annuels dérivés directement du
+    raster national de dates de coupe SUFOSAT v3.0.1 (Sentinel-1, 2018 -
+    septembre 2025, 10 m), étapes 1-2 et le seuil de hauteur résiduelle sont
+    remplacés (voir src/coupes_rases/sufosat.py). Exemple :
+      python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
+          --source sufosat --sufosat-dates data/sufosat/sufosat_dates.tif \
+          --bd-foret data/bd_foret_v2.gpkg --sortie outputs/landes
+
+    La bbox doit être exprimée dans le CRS du raster SUFOSAT (Lambert 93).
+    Sans `--sufosat-dates`, lecture distante via STAC (compte DataTerra/ORCID).
+    `--sufosat-proba` + `--seuil-proba` écartent les détections incertaines.
+    Avec `--hauteur-dir`, le filtre de hauteur médiane résiduelle (8 m) est
+    appliqué comme contrôle qualité.
 
 Sans BDIFF (`--bdiff` absent), l'exclusion des incendies est ignorée.
 """
@@ -25,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from coupes_rases import config as cfg
 from coupes_rases import data_sources, etape1_hauteur, etape2_pertes, etape3_coupes
-from coupes_rases import etape4_coupes_rases, etape5_indicateurs, etape6_mailles
+from coupes_rases import etape4_coupes_rases, etape5_indicateurs, etape6_mailles, sufosat
 
 
 def lire_raster_bbox(chemin, bbox):
@@ -57,12 +75,39 @@ def empiler(bbox, annees, repertoire=None):
     return np.stack(donnees), profil_reference
 
 
+def _coupes_en_gdf(coupes):
+    lignes = []
+    for annee, polygones in sorted(coupes.items()):
+        for polygone in polygones:
+            lignes.append({
+                "annee_debut": annee,
+                "annee_fin": annee + 1,
+                "hauteur_residuelle_m": float("nan"),
+                "surface_ha": polygone.area / 10_000.0,
+                "geometry": polygone,
+            })
+    if not lignes:
+        return gpd.GeoDataFrame(
+            columns=["annee_debut", "annee_fin", "hauteur_residuelle_m",
+                     "surface_ha", "geometry"], geometry="geometry", crs=None
+        )
+    return gpd.GeoDataFrame(lignes, geometry="geometry", crs=None)
+
+
 def main():
+    defaut_sufosat = cfg.charger()["parametres"].get("sufosat", {})
     parseur = argparse.ArgumentParser(description=__doc__)
     parseur.add_argument("--bbox", nargs=4, type=float, required=True,
                          metavar=("XMIN", "YMIN", "XMAX", "YMAX"))
     parseur.add_argument("--annees", nargs=2, type=int, default=[2018, 2024])
+    parseur.add_argument("--source", choices=["formst", "sufosat"], default="formst")
     parseur.add_argument("--hauteur-dir", default=None)
+    parseur.add_argument("--sufosat-dates", default=None)
+    parseur.add_argument("--sufosat-proba", default=None)
+    parseur.add_argument("--convention", choices=list(sufosat._CONVENTIONS),
+                         default=defaut_sufosat.get("convention", "mai_sept"))
+    parseur.add_argument("--seuil-proba", type=float,
+                         default=defaut_sufosat.get("seuil_proba_pct"))
     parseur.add_argument("--bd-foret", required=True)
     parseur.add_argument("--bdiff", default=None)
     parseur.add_argument("--communes", default=None)
@@ -74,17 +119,35 @@ def main():
     sortie = Path(arguments.sortie)
     sortie.mkdir(parents=True, exist_ok=True)
 
-    print(f"Étape 1 : chargement FORMS-T {annees[0]}-{annees[-1]}")
-    stack, profil = empiler(arguments.bbox, annees, arguments.hauteur_dir)
-    transform = profil["transform"]
-    crs = profil["crs"]
+    if arguments.source == "sufosat":
+        print(f"Voie rapide SUFOSAT : lecture des dates {annees[0]}-{annees[-1]}")
+        tableau_dates, profil = sufosat.lire_dates(
+            arguments.bbox, arguments.sufosat_dates
+        )
+        transform = profil["transform"]
+        crs = profil["crs"]
+        probabilites = None
+        if arguments.sufosat_proba:
+            probabilites, _ = sufosat.lire_probabilites(
+                arguments.bbox, arguments.sufosat_proba
+            )
+        masques = sufosat.masques_annuels(
+            tableau_dates, annees[0], annees[-1],
+            convention=arguments.convention,
+            probabilites=probabilites, seuil_proba_pct=arguments.seuil_proba,
+        )
+    else:
+        print(f"Étape 1 : chargement FORMS-T {annees[0]}-{annees[-1]}")
+        stack, profil = empiler(arguments.bbox, annees, arguments.hauteur_dir)
+        transform = profil["transform"]
+        crs = profil["crs"]
 
-    print("Étape 2 : pertes de hauteur >= 5 m persistantes")
-    pertes = etape2_pertes.detecter_pertes(
-        stack / 100.0, seuil_m=parametres["etape2"]["seuil_perte_m"],
-        persistance_annees=parametres["etape2"]["persistance_annees"],
-    )
-    masques = {annees[k]: pertes[k] for k in range(len(annees) - 1)}
+        print("Étape 2 : pertes de hauteur >= 5 m persistantes")
+        pertes = etape2_pertes.detecter_pertes(
+            stack / 100.0, seuil_m=parametres["etape2"]["seuil_perte_m"],
+            persistance_annees=parametres["etape2"]["persistance_annees"],
+        )
+        masques = {annees[k]: pertes[k] for k in range(len(annees) - 1)}
 
     print("Étape 3 : vectorisation, filtres BD Forêt v2, aires, incendies")
     gdf_forest = etape3_coupes.bd_foret_forestiere(arguments.bd_foret, crs)
@@ -98,19 +161,25 @@ def main():
     coupes = etape3_coupes.exclure_incendies(coupes, gdf_bdiff, parametres["etape3"])
 
     print("Étape 4 : seuil de hauteur médiane résiduelle (8 m)")
-    rasters_fin = {}
-    for annee in sorted(coupes):
-        if not coupes[annee]:
-            continue
-        if arguments.hauteur_dir:
-            rasters_fin[annee] = str(
-                Path(arguments.hauteur_dir) / f"Height_mavg_{annee + 1}.tif"
-            )
-        else:
-            rasters_fin[annee] = etape1_hauteur.href_hauteur(annee + 1)
-    gdf_cr = etape4_coupes_rases.coupes_rases(
-        coupes, rasters_fin, seuil_m=parametres["etape4"]["hauteur_mediane_residuelle_m"]
-    )
+    if arguments.source == "sufosat" and not arguments.hauteur_dir:
+        print("  sauté (voie SUFOSAT, coupes déjà classées) ; ajoutez "
+              "--hauteur-dir pour un contrôle qualité FORMS-T")
+        gdf_cr = _coupes_en_gdf(coupes)
+    else:
+        rasters_fin = {}
+        for annee in sorted(coupes):
+            if not coupes[annee]:
+                continue
+            if arguments.hauteur_dir:
+                rasters_fin[annee] = str(
+                    Path(arguments.hauteur_dir) / f"Height_mavg_{annee + 1}.tif"
+                )
+            else:
+                rasters_fin[annee] = etape1_hauteur.href_hauteur(annee + 1)
+        gdf_cr = etape4_coupes_rases.coupes_rases(
+            coupes, rasters_fin,
+            seuil_m=parametres["etape4"]["hauteur_mediane_residuelle_m"]
+        )
     gdf_cr = gdf_cr.set_crs(crs, allow_override=True)
     gdf_cr.to_file(sortie / "coupes_rases.gpkg", driver="GPKG")
 
