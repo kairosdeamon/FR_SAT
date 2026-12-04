@@ -35,6 +35,13 @@ python scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
     --sortie outputs/landes-sufosat
 ```
 
+## Données d'entrée
+
+```bash
+python scripts/telecharger_bd_foret.py            # BD Forêt v2 (API ouverte IGN, sans clé)
+python scripts/telecharger_sufosat.py             # raster de dates SUFOSAT (Zenodo, ~250 Mo)
+```
+
 ## Documentation
 
 * [`docs/methodologie.md`](docs/methodologie.md) — correspondance exacte rapport ↔ code,

@@ -32,7 +32,7 @@ sources:
   sufosat_dates: data/sufosat/sufosat_dates.tif
   sufosat_proba: data/sufosat/sufosat_proba.tif
   wfs_ign: https://data.geopf.fr/wfs
-  bd_foret_v2: data/bd_foret_v2.gpkg
+  bd_foret_v2: data/bd_foret_v2/FORMATION_VEGETALE.shp
   bdiff: data/bdiff.csv
   forêts_publiques:
     wfs_layer: ONF.FORETS_PUBLIQUES

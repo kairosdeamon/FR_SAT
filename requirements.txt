@@ -5,6 +5,7 @@ shapely
 pyproj
 geopandas
 pandas
+py7zr
 pyyaml
 pystac-client
 teledetection

@@ -22,7 +22,7 @@ Gist officiel d'accès :
 | | |
 |---|---|
 | Contenu | Polygones de formation végétale avec code `CODE_TFV` (32 libellés), 2007-2018 |
-| Accès | <https://data.geopf.fr/telechargement> (rubrique BDFORET, France entière ou département) |
+| Accès | **API ouverte** (sans clé) : catalogue `https://data.geopf.fr/telechargement/resource/BDFORET` (Atom paginé), fichier direct `.../download/BDFORET/<offre>/<offre>.7z` — automatisé par `python scripts/telecharger_bd_foret.py --departement 40` (extrait `FORMATION_VEGETALE.shp` dans `data/bd_foret_v2/`, chemin par défaut de config.yaml). Manuel : <https://data.geopf.fr/telechargement> (rubrique BDFORET) ; les fichiers sont en .7z (py7zr requis) |
 | Usage | Conservation du seul milieu forestier porteur ; exclusion `FF0` (forêt fermée sans couvert arboré) et `FO0` (forêt ouverte sans couvert arboré) pour éviter le double comptage de surfaces déjà rasées ; association du type de peuplement |
 | Classification détaillée | Annexe 1 du rapport Canopée (agrégation en catégories : feuillue, résineuse, mixte, pin maritime, douglas, sapin/épicéa, robinier, peupleraie…) |
 

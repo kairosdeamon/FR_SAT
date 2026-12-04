@@ -14,6 +14,9 @@ Deux sources :
     bbox en Lambert 93, hauteurs en centimètres. Sans `--hauteur-dir`, lecture
     distante via le STAC THEIA (compte DataTerra/ORCID requis).
 
+    `--bd-foret` : par défaut, chemin `sources.bd_foret_v2` de config.yaml s'il
+    existe (rempli par `python scripts/telecharger_bd_foret.py`).
+
   * --source sufosat (voie rapide) : masques annuels dérivés directement du
     raster national de dates de coupe SUFOSAT v3.0.1 (Sentinel-1, 2018 -
     septembre 2025, 10 m), étapes 1-2 et le seuil de hauteur résiduelle sont
@@ -111,7 +114,7 @@ def main():
                          default=defaut_sufosat.get("convention", "mai_sept"))
     parseur.add_argument("--seuil-proba", type=float,
                          default=defaut_sufosat.get("seuil_proba_pct"))
-    parseur.add_argument("--bd-foret", required=True)
+    parseur.add_argument("--bd-foret", default=None)
     parseur.add_argument("--bdiff", default=None)
     parseur.add_argument("--communes", default=None)
     parseur.add_argument("--sortie", default="outputs/region")
@@ -125,6 +128,15 @@ def main():
         chemin_proba = cfg.resoudre(configuration["sources"]["sufosat_proba"])
         if chemin_proba.exists():
             arguments.sufosat_proba = str(chemin_proba)
+    if arguments.bd_foret is None:
+        chemin_bd_foret = cfg.resoudre(configuration["sources"]["bd_foret_v2"])
+        if chemin_bd_foret.exists():
+            arguments.bd_foret = str(chemin_bd_foret)
+        else:
+            parseur.error(
+                "--bd-foret requis (ou données présentes au chemin config.yaml : "
+                "python scripts/telecharger_bd_foret.py)"
+            )
 
     parametres = configuration["parametres"]
     annees = list(range(arguments.annees[0], arguments.annees[1] + 1))

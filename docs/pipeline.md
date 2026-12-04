@@ -52,6 +52,8 @@ du rapport n'est codée en dur dans les modules.
 | `src/coupes_rases/etape6_mailles.py` | Grille hexagonale, taux par maille, territoires |
 | `src/coupes_rases/sufosat.py` | Voie rapide SUFOSAT : STAC, décodage YYDDD, masques annuels (mai-sept ou calendrier), filtre de probabilité |
 | `src/coupes_rases/data_sources.py` | WFS IGN, BDIFF |
+| `scripts/telecharger_sufosat.py` | Récupération du raster de dates SUFOSAT (Zenodo) dans `data/sufosat/` |
+| `scripts/telecharger_bd_foret.py` | Récupération BD Forêt v2 départementale via l'API ouverte géoplateforme dans `data/bd_foret_v2/` |
 
 ## Installation
 
@@ -85,6 +87,17 @@ Scénario synthétique 4 × 4 km, 2018-2024, validant :
 * voie rapide SUFOSAT : décodage YYDDD, masques mai-sept (coupe de 2022 →
   couple 2021-2022) et calendrier, filtre de probabilité, réutilisation des
   filtres de l'étape 3 (coupe détectée, incendie exclu).
+
+## Données d'entrée
+
+```bash
+python scripts/telecharger_sufosat.py             # data/sufosat/sufosat_dates.tif (Zenodo)
+python scripts/telecharger_bd_foret.py            # data/bd_foret_v2/FORMATION_VEGETALE.shp (API ouverte IGN)
+python scripts/telecharger_bd_foret.py --verifier # contrôle (polygones, CODE_TFV, surface porteuse)
+```
+
+`run_region.py` utilise automatiquement ces chemins s'ils existent (voir
+`config.yaml`) — `--bd-foret` n'est requis que pour un autre emplacement.
 
 ## Traitement d'une région réelle
 
