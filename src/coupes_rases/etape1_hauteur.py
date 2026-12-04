@@ -39,18 +39,24 @@ def href_hauteur(annee: int) -> str:
     return URLS_HAUTEUR[annee]
 
 
-def lire_fenetre(url: str, bbox: tuple[float, float, float, float]):
-    """Lit une fenêtre d'un COG distant (auth gérée par teledetection si installé)."""
+def signer_url(url: str) -> str:
+    """Signe une URL distante via teledetection si installé (sinon inchangée)."""
     if str(url).startswith("http"):
         try:
             import teledetection
 
             try:
-                url = teledetection.sign_inplace(url)
+                return teledetection.sign_inplace(url)
             except TypeError:
                 teledetection.sign_inplace()
         except ImportError:
             pass
+    return url
+
+
+def lire_fenetre(url: str, bbox: tuple[float, float, float, float]):
+    """Lit une fenêtre d'un COG distant (auth gérée par teledetection si installé)."""
+    url = signer_url(url)
     with rasterio.open(url) as src:
         fenetre = from_bounds(*bbox, transform=src.transform)
         donnees = src.read(1, window=fenetre)

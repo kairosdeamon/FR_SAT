@@ -119,13 +119,15 @@ def bd_foret_forestiere(chemin_gpkg, crs):
     return gdf
 
 
-def coupes_forestieres(masques_par_annee: dict[int, np.ndarray], transform,
+def coupes_forestieres(masques_par_annee, transform,
                        gdf_bd_foret, parametres: dict) -> dict[int, list]:
-    annees_triees = sorted(masques_par_annee)
+    """masques_par_annee : dict {annee: masque} ou itérable de (annee, masque)."""
     p = parametres
+    items = (masques_par_annee.items() if hasattr(masques_par_annee, "items")
+             else masques_par_annee)
     resultat = {}
-    for annee in annees_triees:
-        polygones = vectoriser_masque(masques_par_annee[annee], transform)
+    for annee, masque in items:
+        polygones = vectoriser_masque(masque, transform)
         polygones = supprimer_artefacts(polygones, p["artefact_min_m2"])
         polygones = regrouper(polygones, p["regroupement_m"])
         polygones = filtrer_bd_foret(polygones, gdf_bd_foret)

@@ -149,4 +149,26 @@ print(f"  {len(surfaces_s)} polygones : {sorted(round(s, 2) for s in surfaces_s)
 assert any(500 <= s <= 700 for s in surfaces_s), "coupe A absente de la voie SUFOSAT"
 assert not any(abs(s - 100) < 5 for s in surfaces_s), "incendie C non exclu via SUFOSAT"
 
+print("Voie rapide SUFOSAT : lecture par blocs et masques progressifs")
+chemin_dates = tmp / "sufosat_dates.tif"
+profil_dates = dict(driver="GTiff", height=L, width=C, count=1, dtype="int32",
+                    crs="EPSG:2154", transform=TRANSFORM)
+with rasterio.open(chemin_dates, "w", **profil_dates) as dst:
+    dst.write(dates_sufosat, 1)
+meta_g, couples_g = sufosat.masques_progressifs(
+    str(chemin_dates), (300000, 6700000 - L * RES, 300000 + C * RES, 6700000),
+    2018, 2024,
+)
+assert meta_g["transform"] == TRANSFORM and "2154" in str(meta_g["crs"])
+couples_g = dict(couples_g)
+assert set(couples_g) == set(masques_s)
+assert (couples_g[2021] == masques_s[2021]).all() and (couples_g[2020] == masques_s[2020]).all()
+coupes_g = etape3_coupes.coupes_forestieres(
+    ((a, m) for a, m in couples_g.items()), TRANSFORM, gdf_forest, p3
+)
+coupes_g = etape3_coupes.exclure_incendies(coupes_g, gdf_bdiff, p3)
+surfaces_g = [pg.area / HA_M2 for lst in coupes_g.values() for pg in lst]
+assert sorted(round(s, 2) for s in surfaces_g) == sorted(round(s, 2) for s in surfaces_s), \
+    "résultats du chemin progressif différents du chemin tableau"
+
 print("\nOK : chaîne étapes 2 -> 6 et voie rapide SUFOSAT validées sur le scénario synthétique.")

@@ -144,22 +144,15 @@ def main():
     sortie.mkdir(parents=True, exist_ok=True)
 
     if arguments.source == "sufosat":
-        print(f"Voie rapide SUFOSAT : lecture des dates {annees[0]}-{annees[-1]}")
-        tableau_dates, profil = sufosat.lire_dates(
-            arguments.bbox, arguments.sufosat_dates
-        )
-        transform = profil["transform"]
-        crs = profil["crs"]
-        probabilites = None
-        if arguments.sufosat_proba:
-            probabilites, _ = sufosat.lire_probabilites(
-                arguments.bbox, arguments.sufosat_proba
-            )
-        masques = sufosat.masques_annuels(
-            tableau_dates, annees[0], annees[-1],
+        print(f"Voie rapide SUFOSAT : lecture des dates {annees[0]}-{annees[-1]} (par blocs)")
+        meta, masques = sufosat.masques_progressifs(
+            arguments.sufosat_dates, arguments.bbox, annees[0], annees[-1],
             convention=arguments.convention,
-            probabilites=probabilites, seuil_proba_pct=arguments.seuil_proba,
+            source_proba=arguments.sufosat_proba,
+            seuil_proba_pct=arguments.seuil_proba,
         )
+        transform = meta["transform"]
+        crs = meta["crs"]
     else:
         print(f"Étape 1 : chargement FORMS-T {annees[0]}-{annees[-1]}")
         stack, profil = empiler(arguments.bbox, annees, arguments.hauteur_dir)

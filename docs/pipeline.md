@@ -132,7 +132,8 @@ python scripts/run_region.py \
   15004634](https://zenodo.org/records/15004634)) ; sans ce paramètre, les
   chemins de `config.yaml` sont utilisés si les fichiers existent, sinon
   lecture STAC distante (auth DataTerra/ORCID). La bbox est exprimée dans le
-  CRS du raster.
+  CRS du raster. Lecture **par blocs** (2 048 lignes) et masques annuels
+  générés un par un : ~1 Go de RAM pour une emprise de 30 000 km².
 * `--sufosat-proba` + `--seuil-proba S` : écarte les détections < S % de
   confiance.
 * `--convention mai_sept` (défaut) ou `calendrier` : découpage annuel (voir

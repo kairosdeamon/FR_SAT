@@ -81,10 +81,12 @@ def lire_probabilites(bbox: tuple[float, float, float, float], chemin: str | Non
 
 def decoder_dates(tableau: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Sépare l'encodage YYDDD en (année, jour de l'année) ; 0 = pas de coupe."""
-    valeur = np.asarray(tableau).astype(np.int64)
+    valeur = np.asarray(tableau).astype(np.int32)
     valide = valeur > 0
-    annees = np.where(valide, 2000 + valeur // 1000, 0).astype(np.int16)
-    jours = np.where(valide, valeur % 1000, 0).astype(np.int16)
+    annees = (2000 + valeur // 1000).astype(np.int16)
+    annees[~valide] = 0
+    jours = (valeur % 1000).astype(np.int16)
+    jours[~valide] = 0
     return annees, jours
 
 
@@ -93,6 +95,19 @@ def _paire_annuelle(annee: int, jour: int, convention: str) -> int:
     if convention == "calendrier":
         return date.year
     return date.year - 1 if date.month <= 9 else date.year
+
+
+def decoder_paire(tableau: np.ndarray, convention: str) -> np.ndarray:
+    """Tableau int16 des paires d'années (clé annee_debut) ; -1 = pas de coupe."""
+    valeur = np.asarray(tableau).astype(np.int32)
+    valide = valeur > 0
+    table = np.full(25400, -1, dtype=np.int16)
+    for cle in np.unique(valeur[valide]):
+        cle = int(cle)
+        table[cle] = _paire_annuelle(2000 + cle // 1000, cle % 1000, convention)
+    paire = table[np.clip(valeur, 0, 25399)]
+    paire[~valide] = -1
+    return paire
 
 
 def masques_annuels(
@@ -109,26 +124,72 @@ def masques_annuels(
     correspond au couple de campagnes (n, n+1), en convention calendrier elle
     correspond à l'année civile de la coupe. Si `probabilites` et
     `seuil_proba_pct` sont fournis, les détections sous le seuil sont écartées.
+    Pour les grandes emprises préférer masques_progressifs (RAM divisée par ~4).
     """
     if convention not in _CONVENTIONS:
         raise ValueError(f"convention inconnue : {convention} (attendu parmi {_CONVENTIONS})")
-    annees, jours = decoder_dates(tableau_dates)
-    valide = annees > 0
+    paire = decoder_paire(tableau_dates, convention)
     if probabilites is not None and seuil_proba_pct is not None:
-        valide &= np.asarray(probabilites) >= seuil_proba_pct
-    cles = np.unique(np.stack([annees[valide], jours[valide]], axis=1), axis=0)
-    table = np.full(25400, -1, dtype=np.int32)
-    for annee, jour in cles:
-        table[(int(annee) - 2000) * 1000 + int(jour)] = _paire_annuelle(
-            int(annee), int(jour), convention
-        )
-    index = (annees.astype(np.int32) - 2000) * 1000 + jours
-    index[~valide] = 0
-    paire = table[index]
-    paire[~valide] = -1
+        paire[np.asarray(probabilites) < seuil_proba_pct] = -1
     masques = {}
     for annee_debut in range(annee_min, annee_max + 1):
         masque = paire == annee_debut
         if masque.any():
             masques[annee_debut] = masque
     return masques
+
+
+def masques_progressifs(
+    source: str | None,
+    bbox: tuple[float, float, float, float],
+    annee_min: int,
+    annee_max: int,
+    convention: str = "mai_sept",
+    source_proba: str | None = None,
+    seuil_proba_pct: float | None = None,
+    taille_bloc: int = 2048,
+):
+    """Lecture COG par blocs puis masques annuels générés un par un.
+
+    Renvoie (meta, itérateur de (annee_debut, masque)) : le meta contient
+    "transform" et "crs" ; seuls un bloc de dates et un masque coexistent en
+    mémoire à la fois, ce qui permet le traitement de grandes emprises.
+    `source` : chemin local ou URL COG (None = URL_dates publiée) ; le filtre
+    de probabilité n'est appliqué que si `source_proba` et `seuil_proba_pct`
+    sont fournis tous les deux.
+    """
+    import rasterio
+    from rasterio.windows import Window, from_bounds
+
+    if convention not in _CONVENTIONS:
+        raise ValueError(f"convention inconnue : {convention} (attendu parmi {_CONVENTIONS})")
+    with rasterio.open(etape1_hauteur.signer_url(source or URL_DATES)) as src:
+        fenetre = from_bounds(*bbox, transform=src.transform)
+        fenetre = fenetre.round_offsets().round_lengths()
+        hauteur, largeur = int(fenetre.height), int(fenetre.width)
+        if hauteur <= 0 or largeur <= 0:
+            raise ValueError(f"BBox hors emprise du raster {source}")
+        meta = {"transform": src.window_transform(fenetre), "crs": src.crs}
+        paire = np.full((hauteur, largeur), -1, dtype=np.int16)
+        probabilites = None
+        if source_proba and seuil_proba_pct is not None:
+            probabilites = rasterio.open(etape1_hauteur.signer_url(source_proba))
+        try:
+            for debut in range(0, hauteur, taille_bloc):
+                fin = min(debut + taille_bloc, hauteur)
+                bloc = Window(fenetre.col_off, fenetre.row_off + debut, largeur, fin - debut)
+                paire[debut:fin] = decoder_paire(src.read(1, window=bloc), convention)
+                if probabilites is not None:
+                    sous_seuil = probabilites.read(1, window=bloc) < seuil_proba_pct
+                    paire[debut:fin][sous_seuil] = -1
+        finally:
+            if probabilites is not None:
+                probabilites.close()
+
+    def generer():
+        for annee_debut in range(annee_min, annee_max + 1):
+            masque = paire == annee_debut
+            if masque.any():
+                yield annee_debut, masque
+
+    return meta, generer()
