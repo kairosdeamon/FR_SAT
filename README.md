@@ -15,7 +15,7 @@ forte pression de coupes rases.
 |---|---|
 | Entrées | Cartes de hauteur FORMS-T 2018-2024 (10 m, STAC THEIA / Zenodo, CC-BY-NC 4.0) + BD Forêt v2 + BDIFF — ou, en **voie rapide**, le raster national de dates de coupe [SUFOSAT v3.0.1](https://browser.datastore-mtd.theia.data-terra.org/collections/sufosat) (Sentinel-1, 10 m, 2018 → sept. 2025) |
 | Définition | Perte de hauteur ≥ 5 m persistante ≥ 2 ans **et** hauteur médiane résiduelle ≤ 8 m |
-| Sorties | Polygones de coupes rases, indicateurs annuels, mailles hexagonales 2 km, territoires > 5 000 ha à taux > 4 % |
+| Sorties | Polygones de coupes rases, indicateurs annuels, mailles hexagonales 2 km, territoires > 5 000 ha à taux > 4 % + carte web (GitHub Pages) |
 | Statut | Chaîne étapes 2→6 **et** voie rapide SUFOSAT **implémentées et validées** sur scénario synthétique ; prêt pour traitement réel dès récupération des données (Zenodo ou STAC authentifié) |
 
 ## Démarrage rapide

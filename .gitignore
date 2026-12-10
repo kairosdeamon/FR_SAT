@@ -3,6 +3,7 @@ data/*
 data/sufosat/*
 !data/sufosat/README.md
 outputs/
+site/data/
 __pycache__/
 *.pyc
 .venv/

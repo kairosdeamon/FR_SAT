@@ -54,6 +54,7 @@ du rapport n'est codée en dur dans les modules.
 | `src/coupes_rases/data_sources.py` | WFS IGN, BDIFF |
 | `scripts/telecharger_sufosat.py` | Récupération du raster de dates SUFOSAT (Zenodo) dans `data/sufosat/` |
 | `scripts/telecharger_bd_foret.py` | Récupération BD Forêt v2 départementale via l'API ouverte géoplateforme dans `data/bd_foret_v2/` |
+| `scripts/exporter_site.py` | Export des sorties vers le site statique : GeoJSON WGS84 simplifiés + indicateurs JSON dans `site/data/` |
 
 ## Installation
 
@@ -153,6 +154,21 @@ python scripts/run_region.py \
 | `indicateurs.csv` | Par année : surface totale, nombre, moyenne ± σ, ≥ 10 ha, ≥ 25 ha |
 | `mailles.gpkg` | Mailles hexagonales 2 km : superficie, surface forestière, surface coupée, taux (%) |
 | `territoires.gpkg` | Enveloppes convexes des territoires > 5 000 ha à taux > 4 % |
+
+## Carte web (GitHub Pages)
+
+Le calcul reste déconnecté du site : on exporte, on publie.
+
+```bash
+make site    # outputs/landes-sufosat -> site/data/*.geojson + indicateurs.json
+```
+
+`site/index.html` (Leaflet, aucun build, aucune dépendance serveur) lit ces
+fichiers. Déploiement automatique par [`.github/workflows/pages.yml`](../.github/workflows/pages.yml)
+à chaque push modifiant `site/`. Activation (une fois) : **Settings → Pages →
+Build and deployment → Source : GitHub Actions**. Le site est servi sur
+`https://kairosdeamon.github.io/FR_SAT/` — gratuit, sans 2FA téléphonique.
+`site/data/` est ignoré par git : on ne versionne que le template de carte.
 
 ## Montée en charge (France entière)
 

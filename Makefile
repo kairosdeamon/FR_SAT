@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: venv install demo data-sufosat data-bd-foret data landes pilote clean
+.PHONY: venv install demo data-sufosat data-bd-foret data landes pilote site clean
 
 venv:
 	python3 -m venv .venv
@@ -27,6 +27,9 @@ landes: install
 pilote: install
 	$(PYTHON) scripts/run_region.py --bbox 330000 6310000 390000 6370000 \
 		--source sufosat --sortie outputs/landes-pilote
+
+site: install
+	$(PYTHON) scripts/exporter_site.py
 
 clean:
 	rm -rf outputs/* .venv

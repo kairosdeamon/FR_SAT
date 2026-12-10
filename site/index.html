@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FR_SAT — Coupes rases par satellite</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body, #carte { height: 100%; margin: 0; }
+  #entete { position: absolute; z-index: 1000; top: 10px; left: 50px;
+    background: rgba(255,255,255,.92); padding: 10px 14px; border-radius: 6px;
+    font-family: sans-serif; max-width: 420px; }
+  #entete h1 { font-size: 16px; margin: 0 0 4px; }
+  #entete p { font-size: 12px; margin: 0; color: #444; }
+  #indicateurs { position: absolute; z-index: 1000; bottom: 14px; left: 50px;
+    background: rgba(255,255,255,.92); padding: 8px 12px; border-radius: 6px;
+    font-family: sans-serif; font-size: 12px; max-height: 45%;
+    overflow: auto; display: none; }
+  #indicateurs table { border-collapse: collapse; }
+  #indicateurs th, #indicateurs td { padding: 2px 8px; text-align: right; }
+  #indicateurs th { border-bottom: 1px solid #999; font-weight: 600; }
+  .legende { background: rgba(255,255,255,.9); padding: 8px 10px;
+    font-family: sans-serif; font-size: 12px; line-height: 18px; }
+  .legende i { display: inline-block; width: 14px; height: 14px;
+    margin-right: 5px; vertical-align: -2px; }
+</style>
+</head>
+<body>
+<div id="entete">
+  <h1>FR_SAT — Coupes rases par satellite (voie SUFOSAT)</h1>
+  <p>Mailles hexagonales 2 km, taux de coupe annuel du couvert forestier.
+     Reproduction open-source de la méthodologie Canopée — données SUFOSAT
+     v3.0.1 (CC-BY-NC), BD Forêt v2 (IGN).</p>
+</div>
+<div id="indicateurs"></div>
+<div id="carte"></div>
+<script>
+const carte = L.map("carte").setView([44.2, -0.9], 9);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {attribution: "© OpenStreetMap"}).addTo(carte);
+
+function couleur(taux) {
+  if (taux == null) return "whitesmoke";
+  return taux > 8 ? "#7f0000" : taux > 4 ? "#d7301f" : taux > 2 ? "#fc8d59" :
+         taux > 1 ? "#fddbc7" : "#f7f7f7";
+}
+const legende = L.control({position: "bottomright"});
+legende.onAdd = () => {
+  const div = L.DomUtil.create("div", "legende");
+  const seuils = [[8, "> 8 %"], [4, "4-8 %"], [2, "2-4 %"], [1, "1-2 %"], [0.0001, "&lt; 1 %"]];
+  div.innerHTML = "<b>Taux de coupe annuel</b><br>" +
+    seuils.map(([s, l]) => `<i style="background:${couleur(s)}"></i>${l}`).join("<br>") +
+    '<br><i style="background:whitesmoke;border:1px solid #ccc"></i>pas de forêt';
+  return div;
+};
+legende.addTo(carte);
+
+fetch("data/mailles.geojson").then(r => r.ok ? r.json() : null).then(geo => {
+  if (!geo) return;
+  L.geoJSON(geo, {
+    style: f => ({color: "#999", weight: 0.4, fillOpacity: 0.75,
+                  fillColor: couleur(f.properties.taux_coupes_pct)}),
+    onEachFeature: (f, calque) => {
+      const p = f.properties;
+      calque.bindPopup(
+        `<b>Maille ${p.superficie_ha?.toFixed(0)} ha</b><br>` +
+        `Forêt : ${(p.surf_forest_ha ?? 0).toFixed(1)} ha<br>` +
+        `Coupé : ${(p.surf_coupes_ha ?? 0).toFixed(1)} ha<br>` +
+        `<b>Taux : ${p.taux_coupes_pct?.toFixed(2) ?? "—"} %</b>`);
+    },
+  }).addTo(carte);
+});
+
+fetch("data/coupes_rases.geojson").then(r => r.ok ? r.json() : null).then(geo => {
+  if (!geo) return;
+  L.geoJSON(geo, {
+    style: {color: "#111", weight: 0.6, fill: false},
+    onEachFeature: (f, calque) => calque.bindPopup(
+      `<b>Coupe rase</b><br>Campagne ${f.properties.annee_debut} → ${f.properties.annee_fin}<br>` +
+      `${f.properties.surface_ha?.toFixed(1)} ha`),
+  }).addTo(carte);
+});
+
+fetch("data/territoires.geojson").then(r => r.ok ? r.json() : null).then(geo => {
+  if (!geo) return;
+  L.geoJSON(geo, {
+    style: {color: "navy", weight: 2, dashArray: "6 4", fill: false},
+    onEachFeature: (f, calque) => calque.bindPopup(
+      `<b>Territoire à forte pression</b><br>` +
+      `${f.properties.superficie_ha?.toFixed(0)} ha`),
+  }).addTo(carte);
+});
+
+fetch("data/indicateurs.json").then(r => r.ok ? r.json() : null).then(lignes => {
+  if (!lignes || !lignes.length) return;
+  const panneau = document.getElementById("indicateurs");
+  panneau.style.display = "block";
+  panneau.innerHTML = "<b>Indicateurs annuels (voie SUFOSAT)</b><br>" +
+    "<table><tr><th>Campagne</th><th>Surface (ha)</th><th>Nb coupes</th><th>≥ 10 ha</th><th>≥ 25 ha</th></tr>" +
+    lignes.map(l => `<tr><td>${l.annee_debut}–${l.annee_fin}</td>` +
+      `<td>${Math.round(l.surface_totale_ha).toLocaleString("fr-FR")}</td>` +
+      `<td>${l.nombre}</td><td>${l.nombre_ge_10ha ?? "—"}</td>` +
+      `<td>${l.nombre_ge_25ha ?? "—"}</td></tr>`).join("") +
+    "</table>";
+});
+</script>
+</body>
+</html>
