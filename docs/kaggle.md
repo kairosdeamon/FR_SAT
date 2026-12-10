@@ -5,7 +5,30 @@ Alternative gratuite à une machine locale limitée en RAM : **~30 Go de RAM,
 SUFOSAT (lecture COG par blocs, ~1 Go de RAM pour le pilote Landes) y tourne
 largement, et le run national par départements devient réaliste.
 
-## Mise en route (une fois)
+⚠️ Kaggle exige un **compte vérifié par téléphone** pour activer Internet.
+Si vous ne souhaitez pas fournir de numéro : utiliser **GitHub Codespaces**
+(section suivante), qui ne demande que le compte GitHub.
+
+## Alternative sans vérification téléphonique — GitHub Codespaces
+
+Gratuit (120 heures-cœurs + 15 Go de stockage/mois), directement dans le
+navigateur, depuis le dépôt :
+
+1. <https://github.com/kairosdeamon/FR_SAT> → bouton **Code** → onglet
+   **Codespaces** → **Create codespace on main** ;
+2. le dossier [.devcontainer](../.devcontainer/devcontainer.json) fait tout :
+   image Python 3.12, `pip install -r requirements.txt`, `run_demo.py` de
+   contrôle au premier démarrage (compter ~3-5 min) ;
+3. dans le terminal : `make data` (téléchargements ~300 Mo) puis `make landes` ;
+4. récupérer `outputs/` : clic droit sur le fichier dans l'explorateur VS Code
+   → **Download**, ou `git add -f outputs/landes-sufosat/indicateurs.csv` sur
+   une branche (déconseillé en main, outputs/ est ignoré).
+
+Machine par défaut 2 cœurs / 8 Go de RAM : suffisant pour le pilote Landes
+(~1 Go) ; passer à 4 cœurs / 16 Go (Codespaces → Change machine type) pour
+les grosses emprises.
+
+## Mise en route Kaggle (une fois)
 
 1. **Compte Kaggle vérifié par téléphone** (obligatoire pour activer Internet) :
    kaggle.com → Settings → Phone verification ;
